@@ -23,6 +23,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import com.aivox.studio.project.ProjectDocument
+import com.aivox.studio.project.ProjectFileStore
+import com.aivox.studio.project.ProjectMetadata
+import java.io.File
 import com.aivox.studio.project.MidiNote
 
 class MainActivity : ComponentActivity() {
@@ -56,6 +62,23 @@ private fun AIVoxApp() {
     var tempo by remember { mutableStateOf(120) }
     var isPlaying by remember { mutableStateOf(false) }
     val notes = remember { mutableStateListOf<MidiNote>() }
+    var saveMessage by remember { mutableStateOf("Project belum disimpan") }
+    val context = LocalContext.current
+    val projectFile = remember { File(context.filesDir, "projects/untitled.aivx") }
+    val projectStore = remember { ProjectFileStore() }
+
+    LaunchedEffect(Unit) {
+        if (projectFile.exists()) {
+            runCatching { projectStore.load(projectFile) }
+                .onSuccess { document ->
+                    tempo = document.metadata.tempoBpm
+                    notes.clear()
+                    notes.addAll(document.notes)
+                    saveMessage = "Project berhasil dibuka"
+                }
+                .onFailure { saveMessage = "Project tidak dapat dibaca" }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent,
@@ -91,6 +114,23 @@ private fun AIVoxApp() {
                             colors = ButtonDefaults.buttonColors(containerColor = Panel),
                             shape = RoundedCornerShape(12.dp)) { Text("+", fontSize = 20.sp) }
                         Spacer(Modifier.width(8.dp))
+                        Button(onClick = {
+                            runCatching {
+                                projectStore.save(
+                                    projectFile,
+                                    ProjectDocument(
+                                        metadata = ProjectMetadata(
+                                            projectId = "local-project",
+                                            name = "New Project",
+                                            tempoBpm = tempo
+                                        ),
+                                        notes = notes.toList()
+                                    )
+                                )
+                            }.onSuccess { saveMessage = "Tersimpan di penyimpanan aplikasi" }
+                                .onFailure { saveMessage = "Gagal menyimpan project" }
+                        }, shape = RoundedCornerShape(12.dp)) { Text("SAVE") }
+                        Spacer(Modifier.width(6.dp))
                         Button(onClick = { isPlaying = !isPlaying }, shape = RoundedCornerShape(12.dp)) {
                             Text(if (isPlaying) "STOP" else "PLAY")
                         }
@@ -124,7 +164,7 @@ private fun AIVoxApp() {
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (isPlaying) "Transport preview only — no audio output yet." else "Edits are currently held in memory only.",
+                    if (isPlaying) "Transport preview only — no audio output yet. • $saveMessage" else saveMessage,
                     color = Muted, fontSize = 11.sp
                 )
             }

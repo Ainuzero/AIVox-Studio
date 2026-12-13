@@ -31,7 +31,7 @@ class ProjectLibrary(private val directory: File, private val fileStore: Project
                         id = document.metadata.projectId,
                         name = document.metadata.name,
                         tempoBpm = document.metadata.tempoBpm,
-                        noteCount = document.notes.size,
+                        noteCount = document.normalizedTracks().sumOf { it.notes.size },
                         file = file,
                         lastModified = file.lastModified()
                     )
@@ -58,7 +58,7 @@ class ProjectLibrary(private val directory: File, private val fileStore: Project
     fun save(document: ProjectDocument): Entry {
         val id = validId(document.metadata.projectId)
         val file = fileFor(id)
-        fileStore.save(file, document.copy(metadata = document.metadata.copy(name = cleanName(document.metadata.name))))
+        fileStore.save(file, document.copy(metadata = document.metadata.copy(name = cleanName(document.metadata.name), formatVersion = ProjectMetadata.CURRENT_FORMAT_VERSION)))
         return entryFor(file)
     }
 
@@ -92,7 +92,7 @@ class ProjectLibrary(private val directory: File, private val fileStore: Project
             id = document.metadata.projectId,
             name = document.metadata.name,
             tempoBpm = document.metadata.tempoBpm,
-            noteCount = document.notes.size,
+            noteCount = document.normalizedTracks().sumOf { it.notes.size },
             file = file,
             lastModified = file.lastModified()
         )

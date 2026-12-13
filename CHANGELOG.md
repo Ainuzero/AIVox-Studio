@@ -24,3 +24,14 @@
 - Updated AudioTrack preview to request the Android device's output sample rate and low-latency performance mode; reduced render block size and guarded AudioTrack release while the writer thread is still active.
 - Reviewed Resound's Apache-2.0 draft/recovery implementation as a design reference only. No Resound code or dependency was imported.
 - Physical playback quality, lifecycle interruption and audio routing still require testing on a real Android device.
+
+## Unreleased — M3 multitrack foundation
+
+- Added V2 `.aivx` multitrack archive with independent track IDs, names, colors, waveforms, volume, pan, mute, solo and note data.
+- Added in-memory migration from V1 `notes.csv` projects into a default instrument track; saving writes V2.
+- Added a 16-track / 100,000-note safety limit and archive-entry validation.
+- Added a pure mute/solo render policy with unit tests.
+- Reworked the main screen for per-track selection, add/remove/rename, per-track piano roll, volume/pan and mute/solo.
+- Reworked streaming playback to mix audible tracks into one stereo AudioTrack stream.
+- MixForge timeline/mixer/model inspected as architecture references; no UI or model code copied. Existing DSP adaptation remains credited under MIT.
+- Physical device audio, interruption, thermal and long-session tests are still required.

@@ -46,6 +46,10 @@ class ProjectFileStore {
                         track.volume.toString(), track.pan.toString(), track.muted.toString(), track.solo.toString()
                     ).joinToString(",") + "\\n"
                     zip.write(row.toByteArray(Charsets.UTF_8))
+                }
+                zip.closeEntry()
+
+                tracks.forEach { track ->
                     zip.putNextEntry(ZipEntry("track_${track.id}.csv"))
                     zip.write("startStep,pitch,durationSteps,velocity\\n".toByteArray(Charsets.UTF_8))
                     track.notes.forEach { note ->
@@ -54,7 +58,6 @@ class ProjectFileStore {
                     }
                     zip.closeEntry()
                 }
-                zip.closeEntry()
             }
             try {
                 Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)

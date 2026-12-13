@@ -57,10 +57,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Background = Color(0xFF101116)
-private val Panel = Color(0xFF1A1C25)
-private val Accent = Color(0xFF9B8CFF)
-private val Muted = Color(0xFF9EA1B2)
+private val Background = Color(0xFF111318)
+private val Panel = Color(0xFF1B1F27)
+private val Accent = Color(0xFF8585A8)
+private val Muted = Color(0xFFA1A7B3)
 
 @Composable
 private fun AIVoxApp() {
@@ -106,7 +106,7 @@ private fun AIVoxApp() {
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent,
-        secondary = Color(0xFF62C8F2),
+        secondary = Color(0xFF6D9E98),
         background = Background,
         surface = Panel
     )) {
@@ -145,14 +145,14 @@ private fun AIVoxApp() {
                             Button(
                                 onClick = { tempo = (tempo - 1).coerceAtLeast(20) },
                                 modifier = Modifier.width(52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("−", fontSize = 20.sp) }
                             Spacer(Modifier.width(6.dp))
                             Button(
                                 onClick = { tempo = (tempo + 1).coerceAtMost(300) },
                                 modifier = Modifier.width(52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text("+", fontSize = 20.sp) }
                         }
@@ -177,7 +177,7 @@ private fun AIVoxApp() {
                         Button(
                             onClick = { isPlaying = !isPlaying },
                             modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
                             shape = RoundedCornerShape(12.dp)
                         ) { Text(if (isPlaying) "STOP" else "PLAY") }
                     }
@@ -207,7 +207,7 @@ private fun AIVoxApp() {
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Text("TRACKS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("01  •  Instrument  •  MIDI", color = Color(0xFF62C8F2), fontSize = 13.sp)
+                    Text("01  •  Instrument  •  MIDI", color = Color(0xFF6D9E98), fontSize = 13.sp)
                     Text("Audio engine not connected yet", color = Muted, fontSize = 11.sp)
                 }
 

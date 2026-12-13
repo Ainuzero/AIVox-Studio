@@ -2,7 +2,7 @@
 
 Offline-first, editable Android music production workspace.
 
-**Current status: M0 foundation.** This milestone establishes a Kotlin/Jetpack Compose Android application shell, a versioned project-metadata model, baseline tests, documentation, and a GitHub Actions debug APK workflow. It is not yet a functional DAW: MIDI editing, audio playback, vocal synthesis, local AI inference, and audio export are future milestones.
+**Current status:** M0 Android foundation is in place; an early M1 piano-roll interaction prototype is being added. The app currently supports an in-memory 16-step note grid, tempo adjustment, and a transport-state preview. It does **not** yet play audio, save projects, import/export MIDI, synthesize vocals, or run local AI models.
 
 ## Build and download
 
@@ -11,15 +11,19 @@ Offline-first, editable Android music production workspace.
 3. Download the `aivox-debug-apk` artifact.
 4. Extract the ZIP to access the debug APK.
 
-The build is intended to run remotely in GitHub Actions; no Android Studio or local terminal is required.
+Builds run remotely in GitHub Actions; Android Studio and a local terminal are not required.
 
 ## Project map
 
-- `android/`: Android app and Gradle configuration.
+- `android/`: Kotlin Android application and Gradle configuration.
 - `docs/`: architecture, roadmap, project format, compatibility, and testing.
-- `.github/workflows/`: cloud build and test workflows.
-- `CHANGELOG.md`: meaningful project changes.
+- `.github/workflows/`: cloud build and APK artifact workflow.
+- `CHANGELOG.md`: project changes.
+
+## Principles
+
+Editable project data is the source of truth; audio is a render output. Changes should be incremental, tested, documented, and non-destructive. Model weights and unlicensed voicebanks are not stored in Git.
 
 ## License
 
-No project-wide license has been selected yet. Third-party models, datasets, soundfonts, and voicebanks require individual license review.
+No project-wide license has been selected. Third-party models, datasets, soundfonts, and voicebanks require individual license review.

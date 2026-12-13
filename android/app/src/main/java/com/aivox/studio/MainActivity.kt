@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import com.aivox.studio.audio.AudioPreviewEngine
 import com.aivox.studio.project.MidiNote
 import com.aivox.studio.project.ProjectDocument
 import com.aivox.studio.project.ProjectFileStore
@@ -71,6 +73,10 @@ private fun AIVoxApp() {
     val context = LocalContext.current
     val projectFile = remember { File(context.filesDir, "projects/untitled.aivx") }
     val projectStore = remember { ProjectFileStore() }
+    val audioEngine = remember { AudioPreviewEngine() }
+    DisposableEffect(audioEngine) {
+        onDispose { audioEngine.stop() }
+    }
 
     LaunchedEffect(Unit) {
         if (projectFile.exists()) {
@@ -175,7 +181,19 @@ private fun AIVoxApp() {
                             shape = RoundedCornerShape(12.dp)
                         ) { Text("SAVE") }
                         Button(
-                            onClick = { isPlaying = !isPlaying },
+                            onClick = {
+                                if (isPlaying) {
+                                    audioEngine.stop()
+                                    isPlaying = false
+                                    saveMessage = "Playback dihentikan"
+                                } else if (notes.isEmpty()) {
+                                    saveMessage = "Tambahkan note sebelum PLAY"
+                                } else {
+                                    runCatching { audioEngine.play(tempo, notes.toList()) }
+                                        .onSuccess { isPlaying = true; saveMessage = "Audio preview aktif" }
+                                        .onFailure { isPlaying = false; saveMessage = "Audio tidak dapat dimulai" }
+                                }
+                            },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
                             shape = RoundedCornerShape(12.dp)
@@ -212,7 +230,7 @@ private fun AIVoxApp() {
                 }
 
                 Text(
-                    if (isPlaying) "Transport preview only — no audio output yet. • $saveMessage" else saveMessage,
+                    if (isPlaying) "Audio preview • sine instrument • $saveMessage" else saveMessage,
                     color = Muted,
                     fontSize = 11.sp
                 )

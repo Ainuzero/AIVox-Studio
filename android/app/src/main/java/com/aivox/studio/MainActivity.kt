@@ -88,7 +88,7 @@ private fun AIVoxApp() {
     var newProjectValue by remember { mutableStateOf("New Project") }
     val context = LocalContext.current
     val library = remember { ProjectLibrary(File(context.filesDir, "projects")) }
-    val audioEngine = remember { AudioPreviewEngine() }
+    val audioEngine = remember(context) { AudioPreviewEngine(context) }
     val scope = rememberCoroutineScope()
 
     DisposableEffect(audioEngine) {

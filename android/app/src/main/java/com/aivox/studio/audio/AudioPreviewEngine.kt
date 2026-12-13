@@ -46,7 +46,8 @@ class AudioPreviewEngine(context: Context) {
         running = true
         audio.play()
         val immutableNotes = notes.toList()
-        val stepFrames = (sampleRate * 60.0 / tempoBpm / 4.0).toLong().coerceAtLeast(1)
+        // One grid step is one quarter-note beat; 16 steps form four 4/4 bars.
+        val stepFrames = (sampleRate * 60.0 / tempoBpm).toLong().coerceAtLeast(1)
         val loopFrames = stepFrames * 16L
         worker = Thread({
             val blockFrames = 256

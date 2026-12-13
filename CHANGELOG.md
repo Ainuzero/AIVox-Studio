@@ -15,3 +15,12 @@
 - Adapted MixForge's MIT-licensed oscillator, envelope, equal-power panning and synthesized drum primitives; attribution and license text are recorded in `THIRD_PARTY_NOTICES.md`.
 - Added a streaming Android `AudioTrack` preview backend and connected the piano-roll PLAY/STOP controls to sine-instrument playback.
 - This remains an M2 prototype: no multitrack mixing, drum UI, MIDI file exchange, Oboe backend, or final low-latency claim yet.
+
+## Unreleased — M2 project workflow and playback hardening
+
+- Connected the local project library to the Compose UI: create, list/open, rename, duplicate and delete projects.
+- Replaced the single hard-coded project file flow with per-project `.aivx` files and debounced background autosave.
+- Added piano-roll long-press note-length editing while preserving the 16-step model bounds.
+- Updated AudioTrack preview to request the Android device's output sample rate and low-latency performance mode; reduced render block size and guarded AudioTrack release while the writer thread is still active.
+- Reviewed Resound's Apache-2.0 draft/recovery implementation as a design reference only. No Resound code or dependency was imported.
+- Physical playback quality, lifecycle interruption and audio routing still require testing on a real Android device.

@@ -17,5 +17,5 @@ data class ProjectMetadata(
         require(numerator in 1..32) { "numerator must be between 1 and 32" }
         require(denominator in setOf(1, 2, 4, 8, 16, 32)) { "Unsupported time-signature denominator" }
     }
-    companion object { const val CURRENT_FORMAT_VERSION = 1 }
+    companion object { const val CURRENT_FORMAT_VERSION = 2 }
 }

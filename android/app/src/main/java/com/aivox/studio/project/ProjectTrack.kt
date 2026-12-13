@@ -29,3 +29,13 @@ data class ProjectTrack(
 }
 
 enum class TrackWaveform { SINE, SQUARE, SAW, TRIANGLE }
+
+
+/** Pure channel-selection policy shared by live playback and future export rendering. */
+object TrackMixPolicy {
+    fun audible(tracks: List<ProjectTrack>): List<ProjectTrack> {
+        val withNotes = tracks.filter { it.notes.isNotEmpty() }
+        val soloActive = withNotes.any { it.solo }
+        return withNotes.filter { !it.muted && (!soloActive || it.solo) }
+    }
+}

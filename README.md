@@ -15,6 +15,10 @@ Builds run remotely in GitHub Actions; Android Studio and a local terminal are n
 
 ## Project map
 
+- `docs/OPEN_SOURCE_AUDIT.md`: upstream DAW/audio-engine review and reuse plan.
+- `docs/BRAND_AND_UI.md`: restrained graphite/slate design system.
+- `docs/ASSET_PROVENANCE.md` and `THIRD_PARTY_NOTICES.md`: asset and license tracking.
+
 - `android/`: Kotlin Android application and Gradle configuration.
 - `docs/`: architecture, roadmap, project format, compatibility, and testing.
 - `.github/workflows/`: cloud build and APK artifact workflow.

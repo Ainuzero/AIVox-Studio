@@ -20,6 +20,12 @@ enum class SynthWaveform { SINE, SQUARE, SAW, TRIANGLE }
 object SynthMath {
     const val SAMPLE_RATE = 44100
 
+    fun framesPerBeat(sampleRate: Int, tempoBpm: Int): Long {
+        require(sampleRate in 8_000..192_000)
+        require(tempoBpm in 20..300)
+        return (sampleRate * 60.0 / tempoBpm).toLong().coerceAtLeast(1)
+    }
+
     fun midiFrequency(pitch: Int): Double {
         require(pitch in 0..127)
         return 440.0 * 2.0.pow((pitch - 69) / 12.0)

@@ -2,7 +2,7 @@
 
 - [x] M0 — Android starter, project metadata baseline, unit tests, cloud debug build definition.
 - [~] M1 — Early prototype: 16-step piano roll note toggling, tempo controls, and transport-state UI. Remaining: persistence, tracks, real transport, MIDI import/export, undo/redo, autosave.
-- [ ] M2 — Instrument playback, SoundFont evaluation, drums, metronome, audio engine.
+- [~] M2 — Streaming sine-instrument preview is connected to PLAY/STOP; MIT-credited oscillator/envelope/drum primitives adapted from MixForge. Remaining: multitrack rendering, drum UI, metronome, WAV export, low-latency engine evaluation.
 - [ ] M3 — Vocal tracks, lyric/note editor, Japanese phonemizer, expression curves.
 - [ ] M4 — Voicebank import and tested vocal rendering; neural synthesis research.
 - [ ] M5 — Local model runtime and model manager with resource/license reporting.

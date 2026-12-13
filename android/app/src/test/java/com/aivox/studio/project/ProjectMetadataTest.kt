@@ -10,7 +10,7 @@ class ProjectMetadataTest {
         assertEquals(120, project.tempoBpm)
         assertEquals(4, project.numerator)
         assertEquals(4, project.denominator)
-        assertEquals(1, project.formatVersion)
+        assertEquals(2, project.formatVersion)
     }
 
     @Test fun rejectsInvalidTempo() {
@@ -27,7 +27,7 @@ class ProjectMetadataTest {
 
     @Test fun rejectsUnsupportedFormatVersion() {
         assertThrows(IllegalArgumentException::class.java) {
-            ProjectMetadata(projectId = "test-4", name = "Future", formatVersion = 2)
+            ProjectMetadata(projectId = "test-4", name = "Future", formatVersion = 3)
         }
     }
 }

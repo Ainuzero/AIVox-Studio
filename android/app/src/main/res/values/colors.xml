@@ -1,0 +1,9 @@
+<resources>
+    <color name="aivox_background">#111318</color>
+    <color name="aivox_panel">#1B1F27</color>
+    <color name="aivox_panel_raised">#252A34</color>
+    <color name="aivox_primary">#8585A8</color>
+    <color name="aivox_teal">#6D9E98</color>
+    <color name="aivox_text">#E7E9EF</color>
+    <color name="aivox_text_muted">#A1A7B3</color>
+</resources>

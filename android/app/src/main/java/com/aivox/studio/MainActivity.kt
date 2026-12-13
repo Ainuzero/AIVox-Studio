@@ -6,53 +6,24 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.platform.LocalContext
 import com.aivox.studio.audio.AudioPreviewEngine
-import com.aivox.studio.project.MidiNote
-import com.aivox.studio.project.ProjectDocument
-import com.aivox.studio.project.ProjectLibrary
-import com.aivox.studio.project.ProjectMetadata
+import com.aivox.studio.project.*
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -66,362 +37,312 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val Background = Color(0xFF111318)
+private val Bg = Color(0xFF111318)
 private val Panel = Color(0xFF1B1F27)
 private val Accent = Color(0xFF9290B5)
 private val Muted = Color(0xFFA1A7B3)
-private val Teal = Color(0xFF78A9A2)
+private val TrackColors = listOf(0xFF7896A8.toInt(), 0xFF8C9B83.toInt(), 0xFF9B8DA8.toInt(), 0xFFB18F78.toInt(), 0xFF6F9B99.toInt())
 
 @Composable
 private fun AIVoxApp() {
-    var tempo by remember { mutableStateOf(120) }
-    var isPlaying by remember { mutableStateOf(false) }
-    val notes = remember { mutableStateListOf<MidiNote>() }
-    var saveMessage by remember { mutableStateOf("Membuka pustaka proyek…") }
-    var currentProjectId by remember { mutableStateOf<String?>(null) }
-    var currentProjectName by remember { mutableStateOf("New Project") }
-    var projectEntries by remember { mutableStateOf(emptyList<ProjectLibrary.Entry>()) }
-    var showLibrary by remember { mutableStateOf(false) }
-    var showRename by remember { mutableStateOf(false) }
-    var renameValue by remember { mutableStateOf("") }
-    var showNewProject by remember { mutableStateOf(false) }
-    var newProjectValue by remember { mutableStateOf("New Project") }
     val context = LocalContext.current
     val library = remember { ProjectLibrary(File(context.filesDir, "projects")) }
-    val audioEngine = remember(context) { AudioPreviewEngine(context) }
+    val engine = remember(context) { AudioPreviewEngine(context) }
     val scope = rememberCoroutineScope()
+    val tracks = remember { mutableStateListOf<ProjectTrack>() }
+    var selectedId by remember { mutableStateOf<String?>(null) }
+    var tempo by remember { mutableIntStateOf(120) }
+    var projectId by remember { mutableStateOf<String?>(null) }
+    var projectName by remember { mutableStateOf("New Project") }
+    var entries by remember { mutableStateOf(emptyList<ProjectLibrary.Entry>()) }
+    var playing by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("Membuka project…") }
+    var libraryOpen by remember { mutableStateOf(false) }
+    var newProjectOpen by remember { mutableStateOf(false) }
+    var newProjectName by remember { mutableStateOf("New Project") }
+    var renameOpen by remember { mutableStateOf(false) }
+    var renameName by remember { mutableStateOf("") }
+    var trackRenameOpen by remember { mutableStateOf(false) }
+    var trackRename by remember { mutableStateOf("") }
+    val selected = tracks.firstOrNull { it.id == selectedId } ?: tracks.firstOrNull()
 
-    DisposableEffect(audioEngine) {
-        onDispose { audioEngine.stop() }
-    }
+    DisposableEffect(engine) { onDispose { engine.stop() } }
 
-    fun applyDocument(entry: ProjectLibrary.Entry, document: ProjectDocument) {
-        audioEngine.stop()
-        isPlaying = false
-        currentProjectId = entry.id
-        currentProjectName = document.metadata.name
+    fun applyProject(entry: ProjectLibrary.Entry, document: ProjectDocument) {
+        engine.stop()
+        playing = false
+        projectId = entry.id
+        projectName = document.metadata.name
         tempo = document.metadata.tempoBpm
-        notes.clear()
-        notes.addAll(document.notes)
-        saveMessage = "Project dibuka • tersimpan lokal"
+        tracks.clear()
+        tracks.addAll(document.normalizedTracks())
+        selectedId = tracks.firstOrNull()?.id
+        status = "Project loaded • multitrack"
+    }
+    fun updateTrack(id: String, update: (ProjectTrack) -> ProjectTrack) {
+        val index = tracks.indexOfFirst { it.id == id }
+        if (index >= 0) tracks[index] = update(tracks[index])
+    }
+    fun saveProject() {
+        val id = projectId ?: return
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    library.save(ProjectDocument(ProjectMetadata(id, projectName, tempoBpm = tempo), tracks = tracks.toList()))
+                    library.list()
+                }
+            }.onSuccess { entries = it; status = "Saved locally" }
+                .onFailure { status = "Save failed" }
+        }
     }
 
     LaunchedEffect(Unit) {
         runCatching {
             withContext(Dispatchers.IO) {
-                val entries = library.list()
-                val entry = entries.firstOrNull() ?: library.create("New Project")
+                val list = library.list()
+                val entry = list.firstOrNull() ?: library.create("New Project")
                 entry to library.open(entry.id)
             }
         }.onSuccess { (entry, document) ->
-            applyDocument(entry, document)
-            projectEntries = withContext(Dispatchers.IO) { library.list() }
-        }.onFailure {
-            saveMessage = "Gagal membuka pustaka proyek"
-        }
+            applyProject(entry, document)
+            entries = withContext(Dispatchers.IO) { library.list() }
+        }.onFailure { status = "Project library error" }
     }
-
-    LaunchedEffect(tempo, notes.toList(), currentProjectId, currentProjectName) {
-        val id = currentProjectId ?: return@LaunchedEffect
-        delay(650)
+    LaunchedEffect(tempo, tracks.toList(), projectId, projectName) {
+        val id = projectId ?: return@LaunchedEffect
+        if (tracks.isEmpty()) return@LaunchedEffect
+        delay(700)
         runCatching {
             withContext(Dispatchers.IO) {
-                library.save(
-                    ProjectDocument(
-                        metadata = ProjectMetadata(id, currentProjectName, tempoBpm = tempo),
-                        notes = notes.toList()
-                    )
-                )
+                library.save(ProjectDocument(ProjectMetadata(id, projectName, tempoBpm = tempo), tracks = tracks.toList()))
                 library.list()
             }
-        }.onSuccess {
-            projectEntries = it
-            saveMessage = "Autosaved • tersimpan di perangkat"
-        }.onFailure {
-            saveMessage = "Autosave gagal • periksa ruang penyimpanan"
-        }
+        }.onSuccess { entries = it; status = "Autosaved • local" }
+            .onFailure { status = "Autosave failed" }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = Accent,
-        secondary = Teal,
-        background = Background,
-        surface = Panel
-    )) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Background) {
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Color(0xFF78A9A2), background = Bg, surface = Panel)) {
+        Surface(Modifier.fillMaxSize(), color = Bg) {
             Column(
-                modifier = Modifier.fillMaxSize().background(Background)
-                    .statusBarsPadding().navigationBarsPadding()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                Modifier.fillMaxSize().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("AIVOX STUDIO", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text(currentProjectName, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-                    Text("M2 • Piano roll & audio preview", color = Muted, fontSize = 13.sp)
-                }
+                Text("AIVOX STUDIO", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(projectName, color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                Text("M3 • Multitrack studio", color = Muted, fontSize = 13.sp)
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("TEMPO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("$tempo BPM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                        Column {
+                            Text("TEMPO", color = Muted, fontSize = 11.sp)
+                            Text("$tempo BPM", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.weight(1f))
-                        Button(
-                            onClick = { tempo = (tempo - 1).coerceAtLeast(20) },
-                            modifier = Modifier.width(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("−", fontSize = 20.sp) }
-                        Spacer(Modifier.width(6.dp))
-                        Button(
-                            onClick = { tempo = (tempo + 1).coerceAtMost(300) },
-                            modifier = Modifier.width(52.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("+", fontSize = 20.sp) }
+                        OutlinedButton(onClick = { tempo = (tempo - 1).coerceAtLeast(20) }) { Text("−") }
+                        OutlinedButton(onClick = { tempo = (tempo + 1).coerceAtMost(300) }) { Text("+") }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        Button(
-                            onClick = { showLibrary = true },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF252A34)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("PROJECTS") }
-                        Button(
-                            onClick = {
-                                val id = currentProjectId
-                                if (id != null) scope.launch {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) {
-                                            library.save(ProjectDocument(ProjectMetadata(id, currentProjectName, tempoBpm = tempo), notes.toList()))
-                                            library.list()
-                                        }
-                                    }.onSuccess { projectEntries = it; saveMessage = "Project berhasil disimpan" }
-                                        .onFailure { saveMessage = "Gagal menyimpan project" }
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text("SAVE") }
-                        Button(
-                            onClick = {
-                                if (isPlaying) {
-                                    audioEngine.stop()
-                                    isPlaying = false
-                                    saveMessage = "Playback dihentikan"
-                                } else if (notes.isEmpty()) {
-                                    saveMessage = "Tambahkan note sebelum PLAY"
-                                } else {
-                                    runCatching { audioEngine.play(tempo, notes.toList()) }
-                                        .onSuccess { isPlaying = true; saveMessage = "Audio preview aktif" }
-                                        .onFailure { isPlaying = false; saveMessage = "Audio tidak dapat dimulai" }
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF343448)),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text(if (isPlaying) "STOP" else "PLAY") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { libraryOpen = true }, modifier = Modifier.weight(1f)) { Text("PROJECTS") }
+                        Button(onClick = { saveProject() }, modifier = Modifier.weight(1f)) { Text("SAVE") }
+                        Button(onClick = {
+                            if (playing) { engine.stop(); playing = false; status = "Playback stopped" }
+                            else runCatching { engine.play(tempo, tracks.toList()) }
+                                .onSuccess { playing = true; status = "Multitrack preview playing" }
+                                .onFailure { status = "Audio start failed" }
+                        }, modifier = Modifier.weight(1f)) { Text(if (playing) "STOP" else "PLAY") }
                     }
-                    TextButton(onClick = { renameValue = currentProjectName; showRename = true }) {
-                        Text("RENAME PROJECT", color = Muted)
-                    }
+                    TextButton(onClick = { renameName = projectName; renameOpen = true }) { Text("RENAME PROJECT", color = Muted) }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("PIANO ROLL", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Text("TRACKS", color = Color.White, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.weight(1f))
-                        Text("${notes.size} notes", color = Accent, fontSize = 12.sp)
+                        Text("${tracks.size}/${ProjectDocument.MAX_TRACKS}", color = Muted, fontSize = 11.sp)
                     }
-                    Text("Tap untuk tambah/hapus • tekan lama untuk panjangkan note", color = Muted, fontSize = 11.sp)
-                    PianoRoll(notes = notes, modifier = Modifier.fillMaxWidth().height(250.dp))
-                    Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                        Text("BAR 1", color = Muted, fontSize = 10.sp)
-                        Text("BAR 2", color = Muted, fontSize = 10.sp)
-                        Text("BAR 3", color = Muted, fontSize = 10.sp)
-                        Text("BAR 4", color = Muted, fontSize = 10.sp)
+                    tracks.forEachIndexed { index, track ->
+                        val active = track.id == selected?.id
+                        Column(Modifier.fillMaxWidth().background(if (active) Color(0xFF292B36) else Color(0xFF20232B), RoundedCornerShape(12.dp)).padding(8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                TextButton(onClick = { selectedId = track.id }) {
+                                    Text("${index + 1}. ${track.name}", color = Color(track.colorArgb), fontWeight = FontWeight.SemiBold)
+                                }
+                                Spacer(Modifier.weight(1f))
+                                Text("${track.notes.size} notes", color = Muted, fontSize = 10.sp)
+                                TextButton(onClick = { selectedId = track.id; trackRename = track.name; trackRenameOpen = true }) { Text("EDIT", color = Muted) }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("VOL", color = Muted, fontSize = 10.sp)
+                                Slider(track.volume, { value -> updateTrack(track.id) { it.copy(volume = value) } }, Modifier.weight(1f))
+                                Text("${(track.volume * 100).toInt()}%", color = Muted, fontSize = 10.sp)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("PAN", color = Muted, fontSize = 10.sp)
+                                Slider(track.pan, { value -> updateTrack(track.id) { it.copy(pan = value) } }, Modifier.weight(1f), valueRange = -1f..1f)
+                                TextButton(onClick = { updateTrack(track.id) { it.copy(muted = !it.muted) } }) {
+                                    Text(if (track.muted) "MUTED" else "MUTE", color = if (track.muted) Color(0xFFD58D8D) else Muted)
+                                }
+                                TextButton(onClick = { updateTrack(track.id) { it.copy(solo = !it.solo) } }) {
+                                    Text(if (track.solo) "SOLO ON" else "SOLO", color = if (track.solo) Accent else Muted)
+                                }
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                if (tracks.size < ProjectDocument.MAX_TRACKS) {
+                                    val n = tracks.size + 1
+                                    val track = ProjectTrack(
+                                        name = "Track $n",
+                                        colorArgb = TrackColors[(n - 1) % TrackColors.size],
+                                        waveform = TrackWaveform.values()[(n - 1) % TrackWaveform.values().size]
+                                    )
+                                    tracks.add(track); selectedId = track.id; status = "Track added"
+                                }
+                            }, enabled = tracks.size < ProjectDocument.MAX_TRACKS, modifier = Modifier.weight(1f)
+                        ) { Text("+ ADD TRACK") }
+                        OutlinedButton(
+                            onClick = {
+                                selected?.let { active ->
+                                    if (tracks.size > 1) {
+                                        tracks.remove(active); selectedId = tracks.firstOrNull()?.id; status = "Track removed"
+                                    }
+                                }
+                            }, enabled = tracks.size > 1, modifier = Modifier.weight(1f)
+                        ) { Text("REMOVE SELECTED") }
                     }
                 }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text("TRACKS", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("01  •  Instrument  •  MIDI", color = Teal, fontSize = 13.sp)
-                    Text("Sine preview • 44.1/48 kHz device route", color = Muted, fontSize = 11.sp)
+                selected?.let { track ->
+                    Column(Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("PIANO ROLL", color = Color.White, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text(track.name, color = Color(track.colorArgb), fontSize = 12.sp)
+                        }
+                        Text("Tap untuk tambah/hapus • tekan lama untuk memperpanjang note", color = Muted, fontSize = 11.sp)
+                        PianoRoll(track.notes, { changed -> updateTrack(track.id) { it.copy(notes = changed) } }, Modifier.fillMaxWidth().height(250.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("BAR 1", color = Muted, fontSize = 10.sp); Text("BAR 2", color = Muted, fontSize = 10.sp)
+                            Text("BAR 3", color = Muted, fontSize = 10.sp); Text("BAR 4", color = Muted, fontSize = 10.sp)
+                        }
+                    }
                 }
-                Text(saveMessage, color = Muted, fontSize = 11.sp)
+                Text(status, color = Muted, fontSize = 11.sp)
             }
         }
     }
 
-    if (showLibrary) {
-        AlertDialog(
-            onDismissRequest = { showLibrary = false },
-            title = { Text("Your projects") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { newProjectValue = "New Project"; showNewProject = true; showLibrary = false }) {
-                        Text("+ NEW PROJECT")
-                    }
-                    if (projectEntries.isEmpty()) Text("Belum ada project", color = Muted)
-                    projectEntries.forEach { entry ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            TextButton(
-                                onClick = {
-                                    scope.launch {
-                                        runCatching { withContext(Dispatchers.IO) { library.open(entry.id) } }
-                                            .onSuccess { applyDocument(entry, it); showLibrary = false }
-                                            .onFailure { saveMessage = "Project tidak bisa dibuka" }
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text("${entry.name}\n${entry.tempoBpm} BPM • ${entry.noteCount} notes")
+    if (libraryOpen) AlertDialog(
+        onDismissRequest = { libraryOpen = false },
+        title = { Text("Projects") },
+        text = {
+            Column {
+                TextButton(onClick = { newProjectName = "New Project"; newProjectOpen = true; libraryOpen = false }) { Text("+ NEW PROJECT") }
+                entries.forEach { entry ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching { withContext(Dispatchers.IO) { library.open(entry.id) } }
+                                    .onSuccess { applyProject(entry, it); libraryOpen = false }
+                                    .onFailure { status = "Cannot open project" }
                             }
-                            TextButton(onClick = {
-                                scope.launch {
-                                    runCatching {
-                                        withContext(Dispatchers.IO) { library.duplicate(entry.id) }
-                                    }.onSuccess {
-                                        projectEntries = withContext(Dispatchers.IO) { library.list() }
-                                        saveMessage = "Project berhasil diduplikasi"
-                                    }.onFailure { saveMessage = "Gagal menduplikasi project" }
-                                }
-                            }) { Text("COPY") }
-                            TextButton(onClick = {
-                                scope.launch {
-                                    val removed = runCatching { withContext(Dispatchers.IO) { library.delete(entry.id) } }.getOrDefault(false)
-                                    projectEntries = withContext(Dispatchers.IO) { library.list() }
-                                    if (currentProjectId == entry.id && removed) {
-                                        val next = projectEntries.firstOrNull()
-                                        if (next != null) {
-                                            val document = withContext(Dispatchers.IO) { library.open(next.id) }
-                                            applyDocument(next, document)
-                                        } else {
-                                            val created = withContext(Dispatchers.IO) { library.create("New Project") }
-                                            applyDocument(created, withContext(Dispatchers.IO) { library.open(created.id) })
-                                            projectEntries = withContext(Dispatchers.IO) { library.list() }
-                                        }
-                                    }
-                                }
-                            }) { Text("DEL") }
-                        }
+                        }, modifier = Modifier.weight(1f)) { Text("${entry.name} • ${entry.noteCount} notes") }
+                        TextButton(onClick = {
+                            scope.launch {
+                                runCatching { withContext(Dispatchers.IO) { library.duplicate(entry.id) } }
+                                    .onSuccess { entries = withContext(Dispatchers.IO) { library.list() } }
+                                    .onFailure { status = "Duplicate failed" }
+                            }
+                        }) { Text("COPY") }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showLibrary = false }) { Text("CLOSE") } }
-        )
-    }
+            }
+        },
+        confirmButton = { TextButton(onClick = { libraryOpen = false }) { Text("CLOSE") } }
+    )
 
-    if (showNewProject) {
-        AlertDialog(
-            onDismissRequest = { showNewProject = false },
-            title = { Text("Create project") },
-            text = { TextField(value = newProjectValue, onValueChange = { newProjectValue = it.take(ProjectLibrary.MAX_NAME_LENGTH) }, singleLine = true) },
-            confirmButton = {
-                TextButton(onClick = {
-                    scope.launch {
-                        runCatching {
-                            withContext(Dispatchers.IO) { library.create(newProjectValue) }
-                        }.onSuccess { entry ->
-                            applyDocument(entry, withContext(Dispatchers.IO) { library.open(entry.id) })
-                            projectEntries = withContext(Dispatchers.IO) { library.list() }
-                            saveMessage = "Project baru dibuat"
-                        }.onFailure { saveMessage = "Nama project tidak valid" }
-                    }
-                    showNewProject = false
-                }) { Text("CREATE") }
-            },
-            dismissButton = { TextButton(onClick = { showNewProject = false }) { Text("CANCEL") } }
-        )
-    }
+    if (newProjectOpen) AlertDialog(
+        onDismissRequest = { newProjectOpen = false },
+        title = { Text("New project") },
+        text = { TextField(newProjectName, { newProjectName = it.take(ProjectLibrary.MAX_NAME_LENGTH) }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = {
+                scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { library.create(newProjectName) } }
+                        .onSuccess { applyProject(it, withContext(Dispatchers.IO) { library.open(it.id) }); entries = withContext(Dispatchers.IO) { library.list() } }
+                        .onFailure { status = "Project creation failed" }
+                }
+                newProjectOpen = false
+            }) { Text("CREATE") }
+        },
+        dismissButton = { TextButton(onClick = { newProjectOpen = false }) { Text("CANCEL") } }
+    )
 
-    if (showRename) {
-        AlertDialog(
-            onDismissRequest = { showRename = false },
-            title = { Text("Rename project") },
-            text = { TextField(value = renameValue, onValueChange = { renameValue = it.take(ProjectLibrary.MAX_NAME_LENGTH) }, singleLine = true) },
-            confirmButton = {
-                TextButton(onClick = {
-                    val id = currentProjectId
-                    if (id != null) scope.launch {
-                        runCatching { withContext(Dispatchers.IO) { library.rename(id, renameValue) } }
-                            .onSuccess {
-                                currentProjectName = it.name
-                                projectEntries = withContext(Dispatchers.IO) { library.list() }
-                                saveMessage = "Project renamed"
-                            }.onFailure { saveMessage = "Nama project tidak valid" }
-                    }
-                    showRename = false
-                }) { Text("SAVE") }
-            },
-            dismissButton = { TextButton(onClick = { showRename = false }) { Text("CANCEL") } }
-        )
-    }
+    if (renameOpen) AlertDialog(
+        onDismissRequest = { renameOpen = false },
+        title = { Text("Rename project") },
+        text = { TextField(renameName, { renameName = it.take(ProjectLibrary.MAX_NAME_LENGTH) }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = {
+                val id = projectId
+                if (id != null) scope.launch {
+                    runCatching { withContext(Dispatchers.IO) { library.rename(id, renameName) } }
+                        .onSuccess { projectName = it.name; entries = withContext(Dispatchers.IO) { library.list() } }
+                        .onFailure { status = "Rename failed" }
+                }
+                renameOpen = false
+            }) { Text("SAVE") }
+        },
+        dismissButton = { TextButton(onClick = { renameOpen = false }) { Text("CANCEL") } }
+    )
+
+    if (trackRenameOpen) AlertDialog(
+        onDismissRequest = { trackRenameOpen = false },
+        title = { Text("Rename track") },
+        text = { TextField(trackRename, { trackRename = it.take(ProjectTrack.MAX_NAME_LENGTH) }, singleLine = true) },
+        confirmButton = {
+            TextButton(onClick = {
+                selected?.let { track -> if (trackRename.isNotBlank()) updateTrack(track.id) { it.copy(name = trackRename.trim()) } }
+                trackRenameOpen = false
+            }) { Text("SAVE") }
+        },
+        dismissButton = { TextButton(onClick = { trackRenameOpen = false }) { Text("CANCEL") } }
+    )
 }
 
 @Composable
-private fun PianoRoll(notes: MutableList<MidiNote>, modifier: Modifier = Modifier) {
-    Canvas(
-        modifier = modifier.pointerInput(notes) {
-            detectTapGestures(
-                onTap = { point ->
-                    val stepWidth = size.width / 16f
-                    val rowHeight = size.height / 12f
-                    val step = (point.x / stepWidth).toInt().coerceIn(0, 15)
-                    val row = (point.y / rowHeight).toInt().coerceIn(0, 11)
-                    val pitch = 84 - row
-                    val existing = notes.firstOrNull { it.startStep == step && it.pitch == pitch }
-                    if (existing == null) notes.add(MidiNote(startStep = step, pitch = pitch))
-                    else notes.remove(existing)
-                },
-                onLongPress = { point ->
-                    val step = (point.x / (size.width / 16f)).toInt().coerceIn(0, 15)
-                    val row = (point.y / (size.height / 12f)).toInt().coerceIn(0, 11)
-                    val pitch = 84 - row
-                    val index = notes.indexOfFirst { it.startStep == step && it.pitch == pitch }
-                    if (index >= 0) {
-                        val old = notes[index]
-                        notes[index] = old.copy(durationSteps = (old.durationSteps + 1).coerceAtMost(16 - old.startStep))
-                    } else {
-                        notes.add(MidiNote(startStep = step, pitch = pitch, durationSteps = 2))
-                    }
+private fun PianoRoll(notes: List<MidiNote>, onChange: (List<MidiNote>) -> Unit, modifier: Modifier = Modifier) {
+    Canvas(modifier.pointerInput(notes) {
+        detectTapGestures(
+            onTap = { point ->
+                val step = (point.x / (size.width / 16f)).toInt().coerceIn(0, 15)
+                val row = (point.y / (size.height / 12f)).toInt().coerceIn(0, 11)
+                val pitch = 84 - row
+                val found = notes.firstOrNull { it.startStep == step && it.pitch == pitch }
+                onChange(if (found == null) notes + MidiNote(step, pitch) else notes - found)
+            },
+            onLongPress = { point ->
+                val step = (point.x / (size.width / 16f)).toInt().coerceIn(0, 15)
+                val row = (point.y / (size.height / 12f)).toInt().coerceIn(0, 11)
+                val pitch = 84 - row
+                val index = notes.indexOfFirst { it.startStep == step && it.pitch == pitch }
+                val changed = if (index < 0) notes + MidiNote(step, pitch, 2) else notes.toMutableList().also {
+                    val old = it[index]; it[index] = old.copy(durationSteps = (old.durationSteps + 1).coerceAtMost(16 - old.startStep))
                 }
-            )
-        }
-    ) {
-        val cellWidth = size.width / 16f
-        val cellHeight = size.height / 12f
-        drawRect(color = Color(0xFF12141B))
-        for (row in 0..12) {
-            val y = row * cellHeight
-            drawLine(Color(0xFF343744), Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
-        }
-        for (column in 0..16) {
-            val x = column * cellWidth
-            val color = if (column % 4 == 0) Color(0xFF68617F) else Color(0xFF292C37)
-            drawLine(color, Offset(x, 0f), Offset(x, size.height), strokeWidth = if (column % 4 == 0) 2f else 1f)
-        }
+                onChange(changed)
+            }
+        )
+    }) {
+        val cellW = size.width / 16f
+        val cellH = size.height / 12f
+        drawRect(Color(0xFF12141B))
+        for (row in 0..12) drawLine(Color(0xFF343744), Offset(0f, row * cellH), Offset(size.width, row * cellH))
+        for (col in 0..16) drawLine(if (col % 4 == 0) Color(0xFF68617F) else Color(0xFF292C37), Offset(col * cellW, 0f), Offset(col * cellW, size.height), strokeWidth = if (col % 4 == 0) 2f else 1f)
         notes.forEach { note ->
             val row = 84 - note.pitch
-            if (row in 0..11) {
-                drawRect(
-                    color = Accent,
-                    topLeft = Offset(note.startStep * cellWidth + 2f, row * cellHeight + 2f),
-                    size = Size(cellWidth * note.durationSteps - 4f, cellHeight - 4f)
-                )
-            }
+            if (row in 0..11) drawRect(Accent, Offset(note.startStep * cellW + 2f, row * cellH + 2f), Size(cellW * note.durationSteps - 4f, cellH - 4f))
         }
     }
 }

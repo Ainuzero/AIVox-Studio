@@ -38,13 +38,13 @@ class ProjectLibraryTest {
             val library = ProjectLibrary(directory)
             val created = library.create("Original")
             val document = library.open(created.id).copy(
-                notes = listOf(MidiNote(startStep = 2, pitch = 64, durationSteps = 3, velocity = 88))
+                tracks = listOf(ProjectTrack(name = "Piano", colorArgb = 0xFF7896A8.toInt(), notes = listOf(MidiNote(startStep = 2, pitch = 64, durationSteps = 3, velocity = 88))))
             )
             library.save(document)
             val copy = library.duplicate(created.id)
             assertNotEquals(created.id, copy.id)
             assertEquals("Original Copy", copy.name)
-            assertEquals(document.notes, library.open(copy.id).notes)
+            assertEquals(document.normalizedTracks(), library.open(copy.id).normalizedTracks())
             assertEquals(2, library.list().size)
         } finally { directory.deleteRecursively() }
     }

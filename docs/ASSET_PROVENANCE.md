@@ -15,7 +15,7 @@ For each dependency or asset, record:
 
 | Item | Source | License | Current status |
 |---|---|---|---|
-| MixForge code | https://github.com/Rustys90/mixforge | MIT | Audited as candidate; no code imported yet |
+| MixForge synthesis primitives | https://github.com/Rustys90/mixforge | MIT | Oscillator, envelope, equal-power pan and synthesized drum helpers adapted; attribution and MIT terms in `THIRD_PARTY_NOTICES.md` |
 | Resound code | https://github.com/MikereDD/Resound | Apache-2.0 | Audited as candidate; no code imported yet |
 | Oboe | https://github.com/google/oboe | Apache-2.0 | Preferred audio I/O candidate; not yet added as dependency |
 | Maqam | https://github.com/taqsim/maqam | MIT (repository); JUCE and bundled DSP assets require separate review | Candidate only; not yet added |

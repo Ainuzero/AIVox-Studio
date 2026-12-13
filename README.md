@@ -2,7 +2,7 @@
 
 Offline-first, editable Android music production workspace.
 
-**Current status:** M0 Android foundation is in place; an early M1 piano-roll interaction prototype is being added. The app currently supports an in-memory 16-step note grid, tempo adjustment, and a transport-state preview. It supports local `.aivx` save/autosave and an early streaming sine-instrument preview through PLAY/STOP. The audio preview is not yet a complete multitrack DAW engine. MIDI import/export, vocal synthesis, and local AI models are not implemented.
+**Current status:** M3 multitrack foundation is under active validation. The app has a V2 `.aivx` format with up to 16 independent MIDI instrument tracks, V1 single-pattern migration, per-track piano rolls, volume/pan/mute/solo controls, autosave, and a mixed stereo AudioTrack preview. This is an early production prototype, not a finished DAW: physical-device audio validation, a dedicated arrangement timeline, undo/redo, MIDI import/export, WAV export, vocal synthesis, and local AI models remain unimplemented.
 
 ## Build and download
 

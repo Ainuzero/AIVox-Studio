@@ -1,7 +1,7 @@
 # Roadmap
 
-- [x] M0 — Android starter, project metadata baseline, tests, cloud debug build definition.
-- [ ] M1 — Project persistence, tracks, transport, timeline, piano roll, MIDI editing, undo/redo, autosave.
+- [x] M0 — Android starter, project metadata baseline, unit tests, cloud debug build definition.
+- [~] M1 — Early prototype: 16-step piano roll note toggling, tempo controls, and transport-state UI. Remaining: persistence, tracks, real transport, MIDI import/export, undo/redo, autosave.
 - [ ] M2 — Instrument playback, SoundFont evaluation, drums, metronome, audio engine.
 - [ ] M3 — Vocal tracks, lyric/note editor, Japanese phonemizer, expression curves.
 - [ ] M4 — Voicebank import and tested vocal rendering; neural synthesis research.
@@ -11,4 +11,4 @@
 - [ ] M8 — Mixer, effects, automation, export, backup.
 - [ ] M9 — Memory, latency, battery, thermal, recovery, and release validation.
 
-A milestone is complete only when implementation and tests exist and relevant CI checks pass. M0 remains pending until the workflow produces a successful APK artifact.
+A milestone is complete only when implementation and tests exist and relevant CI checks pass. M0 remains pending until a successful APK artifact is verified. M1 is explicitly partial until persistence, MIDI exchange, and functional transport are implemented.

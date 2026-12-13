@@ -5,6 +5,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SynthMathTest {
+    @Test fun sixteenGridStepsRepresentFourFourBarsAtTempo() {
+        assertEquals(22_050L, SynthMath.framesPerBeat(44_100, 120))
+        assertEquals(24_000L, SynthMath.framesPerBeat(48_000, 120))
+        assertEquals(48_000L, SynthMath.framesPerBeat(48_000, 60))
+    }
+
     @Test fun midiPitchMapsToEqualTemperedFrequency() {
         assertEquals(440.0, SynthMath.midiFrequency(69), 0.000001)
         assertEquals(880.0, SynthMath.midiFrequency(81), 0.000001)

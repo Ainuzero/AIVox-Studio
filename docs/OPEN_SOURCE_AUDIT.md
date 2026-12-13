@@ -22,7 +22,7 @@ AIVox Studio is an Android-first, offline-first, editable music-production works
 2. Reuse MIT/Apache-2.0 code only after inspecting the exact files and transitive dependencies. Preserve license, copyright and NOTICE requirements.
 3. **In use:** AIVox adapts isolated oscillator, envelope, panning and synthesized-drum math from MixForge `DawModel.kt` (MIT). The adapted primitives are covered by unit tests and credited in `THIRD_PARTY_NOTICES.md`. The upstream AudioTrack engine and UI were not copied. AIVox's Kotlin AudioTrack preview now requests the device output sample rate and low-latency mode; this request is not proof of low latency on every device.
 4. **Reviewed, not imported:** Resound's Apache-2.0 project was inspected for draft/recovery and atomic-publication patterns. Its `DraftStore` and `ArrangementStore` are not copied or linked as dependencies. AIVox retains its smaller project-library implementation; a dual-slot recovery journal is a future hardening task.
-4. Prototype Oboe in a separate native module for streaming playback and measure latency, underruns, CPU, battery and thermal behavior on the target phone before replacing any current backend.
+5. Prototype Oboe in a separate native module for streaming playback and measure latency, underruns, CPU, battery and thermal behavior on the target phone before replacing any current backend.
 5. Evaluate Maqam only if the simpler Oboe + AIVox DSP graph cannot meet the sampler/effect requirements. JUCE's own license and bundled node/sample sources require a separate review.
 6. Treat sample packs, SoundFonts, voicebanks, pretrained weights and training datasets as independent licensed assets. A permissive app-code license does not grant rights to music samples, voices, datasets or model weights.
 
@@ -31,3 +31,8 @@ AIVox Studio is an Android-first, offline-first, editable music-production works
 - Do not copy BandLab branding, logos, artwork, proprietary UI assets, sounds or source code. Use its professional interaction quality as a design reference only.
 - Do not bundle a model or voicebank just because it is downloadable. Record source, exact version, checksum, license, commercial-use terms, attribution and redistribution rights first.
 - Do not add network-dependent or paid-API features to the offline composition path.
+
+
+## M3 integration note
+
+MixForge's MIT-licensed `DawModel.kt`, `TimelineScreen.kt`, and `MixerScreen.kt` were inspected as architecture references. The AIVox V2 `ProjectTrack`, ZIP migration, Compose multitrack controls and AudioTrack mixer path are independently implemented; no MixForge UI/model source was copied into those files. The existing adapted DSP helpers remain the only MixForge-derived source currently included, as listed in `THIRD_PARTY_NOTICES.md`.

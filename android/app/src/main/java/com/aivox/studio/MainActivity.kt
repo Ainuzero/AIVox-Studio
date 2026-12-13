@@ -145,10 +145,13 @@ private fun AIVoxApp() {
                         Button(onClick = { libraryOpen = true }, modifier = Modifier.weight(1f)) { Text("PROJECTS") }
                         Button(onClick = { saveProject() }, modifier = Modifier.weight(1f)) { Text("SAVE") }
                         Button(onClick = {
-                            if (playing) { engine.stop(); playing = false; status = "Playback stopped" }
-                            else runCatching { engine.play(tempo, tracks.toList()) }
+                            if (playing) {
+                                engine.stop(); playing = false; status = "Playback stopped"
+                            } else if (TrackMixPolicy.audible(tracks).isEmpty()) {
+                                status = "Tambahkan note pada track yang tidak mute"
+                            } else runCatching { engine.play(tempo, tracks.toList()) }
                                 .onSuccess { playing = true; status = "Multitrack preview playing" }
-                                .onFailure { status = "Audio start failed" }
+                                .onFailure { playing = false; status = "Audio start failed" }
                         }, modifier = Modifier.weight(1f)) { Text(if (playing) "STOP" else "PLAY") }
                     }
                     TextButton(onClick = { renameName = projectName; renameOpen = true }) { Text("RENAME PROJECT", color = Muted) }

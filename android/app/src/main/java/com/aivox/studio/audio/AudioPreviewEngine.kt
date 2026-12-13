@@ -24,10 +24,7 @@ class AudioPreviewEngine(context: Context) {
     fun play(tempoBpm: Int, tracks: List<ProjectTrack>) {
         stop()
         require(tempoBpm in 20..300)
-        val audibleTracks = tracks.filter { it.notes.isNotEmpty() }
-        if (audibleTracks.isEmpty()) return
-        val hasSolo = audibleTracks.any { it.solo }
-        val mixTracks = audibleTracks.filter { !it.muted && (!hasSolo || it.solo) }
+        val mixTracks = com.aivox.studio.project.TrackMixPolicy.audible(tracks)
         if (mixTracks.isEmpty()) return
 
         val sampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)

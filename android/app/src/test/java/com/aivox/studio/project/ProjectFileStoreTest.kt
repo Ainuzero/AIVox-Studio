@@ -20,7 +20,10 @@ class ProjectFileStoreTest {
             )
             val store = ProjectFileStore()
             store.save(file, original)
-            assertEquals(original, store.load(file))
+            val loaded = store.load(file)
+            assertEquals(original.metadata.copy(formatVersion = ProjectMetadata.CURRENT_FORMAT_VERSION), loaded.metadata)
+            assertEquals(original.notes, loaded.normalizedTracks().single().notes)
+            assertEquals(1, loaded.tracks.size)
         } finally {
             directory.deleteRecursively()
         }

@@ -1,6 +1,8 @@
 package com.aivox.studio.audio
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.media.AudioTrack
 import com.aivox.studio.project.MidiNote
@@ -12,7 +14,8 @@ import kotlin.math.tanh
  * Uses AIVox's MIT-credited SynthMath primitives; this is not yet the final
  * multitrack/low-latency engine. Oboe evaluation remains a separate milestone.
  */
-class AudioPreviewEngine {
+class AudioPreviewEngine(context: Context) {
+    private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     @Volatile private var running = false
     @Volatile private var worker: Thread? = null
     @Volatile private var track: AudioTrack? = null
@@ -22,7 +25,7 @@ class AudioPreviewEngine {
         stop()
         if (notes.isEmpty()) return
         require(tempoBpm in 20..300)
-        val sampleRate = SynthMath.SAMPLE_RATE
+        val sampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.takeIf { it in 8_000..192_000 } ?: 48_000
         val minBytes = AudioTrack.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -36,6 +39,7 @@ class AudioPreviewEngine {
                 .setSampleRate(sampleRate)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
             .setBufferSizeInBytes((minBytes * 2).coerceAtLeast(8192))
+            .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
         track = audio
@@ -45,7 +49,7 @@ class AudioPreviewEngine {
         val stepFrames = (sampleRate * 60.0 / tempoBpm / 4.0).toLong().coerceAtLeast(1)
         val loopFrames = stepFrames * 16L
         worker = Thread({
-            val blockFrames = 512
+            val blockFrames = 256
             val pcm = ShortArray(blockFrames * 2)
             var absoluteFrame = 0L
             try {

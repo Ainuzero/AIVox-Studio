@@ -13,9 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import com.aivox.studio.project.MidiNote
 import com.aivox.studio.project.ProjectDocument
 import com.aivox.studio.project.ProjectFileStore
 import com.aivox.studio.project.ProjectMetadata
 import java.io.File
-import com.aivox.studio.project.MidiNote
+import kotlinx.coroutines.delay
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,6 +85,25 @@ private fun AIVoxApp() {
         }
     }
 
+    // Debounced autosave: rapid note edits are grouped into one disk write.
+    LaunchedEffect(tempo, notes.toList()) {
+        delay(700)
+        runCatching {
+            projectStore.save(
+                projectFile,
+                ProjectDocument(
+                    metadata = ProjectMetadata(
+                        projectId = "local-project",
+                        name = "New Project",
+                        tempoBpm = tempo
+                    ),
+                    notes = notes.toList()
+                )
+            )
+        }.onSuccess { saveMessage = "Autosaved • tersimpan di perangkat" }
+            .onFailure { saveMessage = "Autosave gagal" }
+    }
+
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Accent,
         secondary = Color(0xFF62C8F2),
@@ -88,54 +112,77 @@ private fun AIVoxApp() {
     )) {
         Surface(modifier = Modifier.fillMaxSize(), color = Background) {
             Column(
-                modifier = Modifier.fillMaxSize().background(Background).padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Background)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("AIVOX STUDIO", color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("New Project", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Bold)
                     Text("M1 • Piano roll prototype", color = Muted, fontSize = 13.sp)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column {
-                        Text("TEMPO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        Text("$"+"tempo BPM", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Button(onClick = { tempo = (tempo - 1).coerceAtLeast(20) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel),
-                            shape = RoundedCornerShape(12.dp)) { Text("−", fontSize = 20.sp) }
-                        Spacer(Modifier.width(6.dp))
-                        Button(onClick = { tempo = (tempo + 1).coerceAtMost(300) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Panel),
-                            shape = RoundedCornerShape(12.dp)) { Text("+", fontSize = 20.sp) }
-                        Spacer(Modifier.width(8.dp))
-                        Button(onClick = {
-                            runCatching {
-                                projectStore.save(
-                                    projectFile,
-                                    ProjectDocument(
-                                        metadata = ProjectMetadata(
-                                            projectId = "local-project",
-                                            name = "New Project",
-                                            tempoBpm = tempo
-                                        ),
-                                        notes = notes.toList()
-                                    )
-                                )
-                            }.onSuccess { saveMessage = "Tersimpan di penyimpanan aplikasi" }
-                                .onFailure { saveMessage = "Gagal menyimpan project" }
-                        }, shape = RoundedCornerShape(12.dp)) { Text("SAVE") }
-                        Spacer(Modifier.width(6.dp))
-                        Button(onClick = { isPlaying = !isPlaying }, shape = RoundedCornerShape(12.dp)) {
-                            Text(if (isPlaying) "STOP" else "PLAY")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("TEMPO", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text("${tempo} BPM", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Button(
+                                onClick = { tempo = (tempo - 1).coerceAtLeast(20) },
+                                modifier = Modifier.width(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("−", fontSize = 20.sp) }
+                            Spacer(Modifier.width(6.dp))
+                            Button(
+                                onClick = { tempo = (tempo + 1).coerceAtMost(300) },
+                                modifier = Modifier.width(52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text("+", fontSize = 20.sp) }
                         }
                     }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        Button(
+                            onClick = {
+                                runCatching {
+                                    projectStore.save(
+                                        projectFile,
+                                        ProjectDocument(
+                                            metadata = ProjectMetadata("local-project", "New Project", tempoBpm = tempo),
+                                            notes = notes.toList()
+                                        )
+                                    )
+                                }.onSuccess { saveMessage = "Project berhasil disimpan" }
+                                    .onFailure { saveMessage = "Gagal menyimpan project" }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text("SAVE") }
+                        Button(
+                            onClick = { isPlaying = !isPlaying },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292B38)),
+                            shape = RoundedCornerShape(12.dp)
+                        ) { Text(if (isPlaying) "STOP" else "PLAY") }
+                    }
                 }
+
                 Column(
                     modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -146,7 +193,7 @@ private fun AIVoxApp() {
                         Text("${notes.size} notes", color = Accent, fontSize = 12.sp)
                     }
                     Text("Tap a cell to add or remove a note", color = Muted, fontSize = 12.sp)
-                    PianoRoll(notes = notes, modifier = Modifier.fillMaxWidth().height(250.dp))
+                    PianoRoll(notes = notes, modifier = Modifier.fillMaxWidth().height(230.dp))
                     Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                         Text("BAR 1", color = Muted, fontSize = 10.sp)
                         Text("BAR 2", color = Muted, fontSize = 10.sp)
@@ -154,6 +201,7 @@ private fun AIVoxApp() {
                         Text("BAR 4", color = Muted, fontSize = 10.sp)
                     }
                 }
+
                 Column(
                     modifier = Modifier.fillMaxWidth().background(Panel, RoundedCornerShape(16.dp)).padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -162,10 +210,11 @@ private fun AIVoxApp() {
                     Text("01  •  Instrument  •  MIDI", color = Color(0xFF62C8F2), fontSize = 13.sp)
                     Text("Audio engine not connected yet", color = Muted, fontSize = 11.sp)
                 }
-                Spacer(Modifier.weight(1f))
+
                 Text(
                     if (isPlaying) "Transport preview only — no audio output yet. • $saveMessage" else saveMessage,
-                    color = Muted, fontSize = 11.sp
+                    color = Muted,
+                    fontSize = 11.sp
                 )
             }
         }

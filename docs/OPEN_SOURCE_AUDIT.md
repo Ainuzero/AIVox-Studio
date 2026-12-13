@@ -20,7 +20,7 @@ AIVox Studio is an Android-first, offline-first, editable music-production works
 
 1. Keep AIVox's own project format and editable data model as the source of truth.
 2. Reuse MIT/Apache-2.0 code only after inspecting the exact files and transitive dependencies. Preserve license, copyright and NOTICE requirements.
-3. First port a small, isolated synthesizer/rendering component from MixForge and add tests for note timing, stereo output, clipping, mute/solo and WAV headers. Do not import its UI or ViewModel wholesale.
+3. **Started:** AIVox adapts the isolated oscillator, envelope, panning and synthesized-drum math from MixForge `DawModel.kt` (MIT). The adapted primitives are covered by unit tests and are credited in `THIRD_PARTY_NOTICES.md`. The upstream AudioTrack engine and UI were not copied. Next, validate streaming playback and add multitrack rendering, WAV tests and lifecycle handling.
 4. Prototype Oboe in a separate native module for streaming playback and measure latency, underruns, CPU, battery and thermal behavior on the target phone before replacing any current backend.
 5. Evaluate Maqam only if the simpler Oboe + AIVox DSP graph cannot meet the sampler/effect requirements. JUCE's own license and bundled node/sample sources require a separate review.
 6. Treat sample packs, SoundFonts, voicebanks, pretrained weights and training datasets as independent licensed assets. A permissive app-code license does not grant rights to music samples, voices, datasets or model weights.

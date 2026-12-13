@@ -2,17 +2,17 @@ package com.aivox.studio.audio
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
-import com.aivox.studio.project.MidiNote
+import com.aivox.studio.project.ProjectTrack
+import com.aivox.studio.project.TrackWaveform
 import kotlin.math.PI
 import kotlin.math.tanh
 
 /**
- * Small streaming preview backend for the M1 single-instrument piano roll.
- * Uses AIVox's MIT-credited SynthMath primitives; this is not yet the final
- * multitrack/low-latency engine. Oboe evaluation remains a separate milestone.
+ * Streaming multitrack preview. Track mute/solo, gain, pan and oscillator voice
+ * are evaluated in one render pass; the UI never creates one AudioTrack per channel.
  */
 class AudioPreviewEngine(context: Context) {
     private val audioManager = context.applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -21,11 +21,17 @@ class AudioPreviewEngine(context: Context) {
     @Volatile private var track: AudioTrack? = null
 
     @Synchronized
-    fun play(tempoBpm: Int, notes: List<MidiNote>) {
+    fun play(tempoBpm: Int, tracks: List<ProjectTrack>) {
         stop()
-        if (notes.isEmpty()) return
         require(tempoBpm in 20..300)
-        val sampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)?.toIntOrNull()?.takeIf { it in 8_000..192_000 } ?: 48_000
+        val audibleTracks = tracks.filter { it.notes.isNotEmpty() }
+        if (audibleTracks.isEmpty()) return
+        val hasSolo = audibleTracks.any { it.solo }
+        val mixTracks = audibleTracks.filter { !it.muted && (!hasSolo || it.solo) }
+        if (mixTracks.isEmpty()) return
+
+        val sampleRate = audioManager.getProperty(AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE)
+            ?.toIntOrNull()?.takeIf { it in 8_000..192_000 } ?: 48_000
         val minBytes = AudioTrack.getMinBufferSize(
             sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -42,11 +48,14 @@ class AudioPreviewEngine(context: Context) {
             .setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
+        check(audio.state == AudioTrack.STATE_INITIALIZED) { "AudioTrack initialization failed" }
         track = audio
         running = true
         audio.play()
-        val immutableNotes = notes.toList()
-        // One grid step is one quarter-note beat; 16 steps form four 4/4 bars.
+
+        val immutableTracks = mixTracks.map { channel ->
+            channel.copy(notes = channel.notes.toList())
+        }
         val stepFrames = SynthMath.framesPerBeat(sampleRate, tempoBpm)
         val loopFrames = stepFrames * 16L
         worker = Thread({
@@ -57,24 +66,34 @@ class AudioPreviewEngine(context: Context) {
                 while (running) {
                     for (frame in 0 until blockFrames) {
                         val loopFrame = absoluteFrame % loopFrames
-                        val step = loopFrame / stepFrames
+                        val step = (loopFrame / stepFrames).toInt()
                         val frameInStep = loopFrame % stepFrames
-                        var mixed = 0.0
-                        for (note in immutableNotes) {
-                            val noteStart = note.startStep.toLong()
-                            val noteEnd = noteStart + note.durationSteps
-                            if (step >= noteStart && step < noteEnd) {
-                                val noteFrame = (step - noteStart) * stepFrames + frameInStep
-                                val t = noteFrame.toDouble() / sampleRate
+                        var left = 0.0
+                        var right = 0.0
+                        for (channel in immutableTracks) {
+                            val gains = SynthMath.panGains(channel.pan)
+                            val channelGain = channel.volume.toDouble() * 0.18
+                            for (note in channel.notes) {
+                                if (step < note.startStep || step >= note.startStep + note.durationSteps) continue
+                                val noteFrame = (step - note.startStep) * stepFrames + frameInStep
+                                val time = noteFrame.toDouble() / sampleRate
                                 val duration = note.durationSteps * stepFrames.toDouble() / sampleRate
-                                val envelope = SynthMath.envelope(t, decay = (duration * 0.7).coerceAtLeast(0.05))
-                                val phase = 2.0 * PI * SynthMath.midiFrequency(note.pitch) * t
-                                mixed += SynthMath.oscillator(SynthWaveform.SINE, phase) * envelope * (note.velocity / 127.0) * 0.22
+                                val envelope = SynthMath.envelope(time, decay = (duration * 0.7).coerceAtLeast(0.05))
+                                val phase = 2.0 * PI * SynthMath.midiFrequency(note.pitch) * time
+                                val waveform = when (channel.waveform) {
+                                    TrackWaveform.SINE -> SynthWaveform.SINE
+                                    TrackWaveform.SQUARE -> SynthWaveform.SQUARE
+                                    TrackWaveform.SAW -> SynthWaveform.SAW
+                                    TrackWaveform.TRIANGLE -> SynthWaveform.TRIANGLE
+                                }
+                                val sample = SynthMath.oscillator(waveform, phase) *
+                                    envelope * (note.velocity / 127.0) * channelGain
+                                left += sample * gains.first
+                                right += sample * gains.second
                             }
                         }
-                        val sample = (tanh(mixed) * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
-                        pcm[frame * 2] = sample
-                        pcm[frame * 2 + 1] = sample
+                        pcm[frame * 2] = (tanh(left) * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
+                        pcm[frame * 2 + 1] = (tanh(right) * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
                         absoluteFrame++
                     }
                     val written = audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
@@ -90,7 +109,7 @@ class AudioPreviewEngine(context: Context) {
                 runCatching { audio.release() }
                 if (track === audio) track = null
             }
-        }, "AIVox-AudioPreview").apply { priority = Thread.NORM_PRIORITY }.also { it.start() }
+        }, "AIVox-MultitrackAudio").apply { priority = Thread.NORM_PRIORITY }.also { it.start() }
     }
 
     @Synchronized
@@ -101,10 +120,7 @@ class AudioPreviewEngine(context: Context) {
         val activeWorker = worker
         activeWorker?.interrupt()
         activeWorker?.join(1_000)
-        if (activeWorker?.isAlive == true) {
-            // The writer still owns AudioTrack; its finally block releases it.
-            return
-        }
+        if (activeWorker?.isAlive == true) return
         worker = null
         if (track === audio && audio != null) {
             runCatching { audio.flush() }

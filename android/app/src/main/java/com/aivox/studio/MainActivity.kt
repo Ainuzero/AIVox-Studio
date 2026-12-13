@@ -133,7 +133,7 @@ private fun AIVoxApp() {
 }
 
 @Composable
-private fun PianoRoll(notes: List<MidiNote>, modifier: Modifier = Modifier) {
+private fun PianoRoll(notes: MutableList<MidiNote>, modifier: Modifier = Modifier) {
     Canvas(
         modifier = modifier.pointerInput(Unit) {
             detectTapGestures { point ->

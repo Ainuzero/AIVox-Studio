@@ -3,6 +3,9 @@ package com.aivox.studio.project
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.Properties
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
@@ -39,8 +42,16 @@ class ProjectFileStore {
                 }
                 zip.closeEntry()
             }
-            if (file.exists() && !file.delete()) error("Could not replace previous project file")
-            if (!temp.renameTo(file)) error("Could not finalize project file")
+            try {
+                Files.move(
+                    temp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
         } finally {
             if (temp.exists()) temp.delete()
         }

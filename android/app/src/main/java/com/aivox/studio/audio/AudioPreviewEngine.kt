@@ -93,8 +93,12 @@ class AudioPreviewEngine(context: Context) {
                         pcm[frame * 2 + 1] = (tanh(right) * 32767.0).toInt().coerceIn(-32768, 32767).toShort()
                         absoluteFrame++
                     }
-                    val written = audio.write(pcm, 0, pcm.size, AudioTrack.WRITE_BLOCKING)
-                    if (written < 0) error("AudioTrack write failed: $written")
+                    var offset = 0
+                    while (offset < pcm.size && running) {
+                        val written = audio.write(pcm, offset, pcm.size - offset, AudioTrack.WRITE_BLOCKING)
+                        if (written < 0) error("AudioTrack write failed: $written")
+                        if (written == 0) Thread.yield() else offset += written
+                    }
                 }
             } catch (_: InterruptedException) {
                 Thread.currentThread().interrupt()

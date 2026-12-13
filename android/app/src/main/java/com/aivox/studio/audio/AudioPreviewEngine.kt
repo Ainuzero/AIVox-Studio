@@ -97,8 +97,13 @@ class AudioPreviewEngine(context: Context) {
         running = false
         val audio = track
         runCatching { audio?.pause() }
-        worker?.interrupt()
-        worker?.join(250)
+        val activeWorker = worker
+        activeWorker?.interrupt()
+        activeWorker?.join(1_000)
+        if (activeWorker?.isAlive == true) {
+            // The writer still owns AudioTrack; its finally block releases it.
+            return
+        }
         worker = null
         if (track === audio && audio != null) {
             runCatching { audio.flush() }
